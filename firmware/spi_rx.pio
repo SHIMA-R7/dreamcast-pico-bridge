@@ -1,0 +1,6 @@
+.program spi_rx
+.wrap_target
+wait 1 gpio 19
+in pins, 1
+wait 0 gpio 19
+.wrap
