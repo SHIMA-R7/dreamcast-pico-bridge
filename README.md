@@ -55,6 +55,14 @@ Raspberry Pi Pico（RP2040）を使い、Dreamcastのシリアル端子からGD-
 
 RetroArchのFlycastコアで `verified/disc.gdi` を読み込めます。実機から取得したBIOSを使う場合は、利用環境の `system/dc/dc_boot.bin` に配置してください。本編の複数ディスクは相対パスのM3Uでまとめ、パスポートは別の起動項目にしました。今回の実機BIOSで本編Disc 1とパスポートのタイトル画面を確認しています。全ディスクのゲーム進行や実ゲーム内ディスク交換は未テストです。
 
+本体のBIOS 2MiBとflash 128KiBを読み出すコードも `host/dump_firmware.py` に含めています。**RAMプログラムの転送・実行前のdcload idle**で使用し、各領域を2回読み、ブロックXOR・2回の一致・保存後の再読を検証します。PicoもUART状態が必要です。取得後はUART速度を57,600bpsへ戻します。速度切替や読出しが失敗した場合は本体とPicoをリセットしてやり直します。
+
+```powershell
+python host/dump_firmware.py --data-port COM4 --control-port COM3 --output dumps/console-firmware
+```
+
+元の実機試験では1,562,500bpsで両領域の2回取得・照合を32.260秒で完了しました。公開用に引数化した版での再取得は未実施です。BIOSやflashの取得内容は公開しません。
+
 ## ビルド・検証
 
 - [ビルド手順](docs/BUILD.md)

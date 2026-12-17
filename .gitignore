@@ -4,6 +4,7 @@ __pycache__/
 build/
 dumps/
 *.partial
+*.second-read
 *.iso
 *.raw
 *.bin
