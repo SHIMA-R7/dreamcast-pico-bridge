@@ -1,0 +1,7 @@
+media/
+out/
+build/
+*.rgb24
+*.rgb332
+*.s8
+*.log

@@ -1,0 +1,14 @@
+.program link_rx
+wait 0 gpio 13
+.wrap_target
+wait 1 gpio 10
+wait 0 gpio 10
+in pins, 1
+.wrap
+.program link_tx
+wait 0 gpio 13
+.wrap_target
+out pins, 1
+wait 1 gpio 10
+wait 0 gpio 10
+.wrap

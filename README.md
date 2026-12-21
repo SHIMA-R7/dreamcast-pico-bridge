@@ -4,6 +4,8 @@ Raspberry Pi Pico（RP2040）を使い、Dreamcastのシリアル端子からGD-
 
 シェンムー本編3枚とパスポートの実ディスクで取得を確認しました。取得データはGDIとトラックファイルにし、通信CRC、保存後の再読、TOC、ISO構造、音声境界を検証します。実測・失敗と修正・未確認事項は[検証結果](docs/RESULTS.md)に記載しています。
 
+ESP32とPicoを使った[Wi-Fi映像・音声再生の実験](experiments/wifi-av/README.md)も追加しました。Dreamcast上で約104秒の動画を全画面再生した実機確認、配線、ビルドと再生手順を記載しています。
+
 ## 用意するもの
 
 - Dreamcastと、自分で用意したdcload-serial起動CD（実機試験は1.0.6）。MIL-CD起動可能な本体が必要です。
@@ -77,6 +79,6 @@ python -m unittest discover -s tests -v
 
 ## ライセンスと出典
 
-本プロジェクトの追加コードはMITライセンスです。PicoのUART/USB部分は[Noltari/pico-uart-bridge](https://github.com/Noltari/pico-uart-bridge)に基づき、元の著作権表示を保持しています。配布UF2が利用するPico SDK等の通知は[third_party](third_party/)にまとめています。
+本プロジェクトの追加コードは、[Wi-Fi映像・音声実験のDreamcast側](experiments/wifi-av/third_party/README.md)を除きMITライセンスです。この部分はdcload-serial由来のGPLv2コードと組み合わせています。PicoのUART/USB部分は[Noltari/pico-uart-bridge](https://github.com/Noltari/pico-uart-bridge)に基づき、元の著作権表示を保持しています。配布UF2が利用するPico SDK等の通知は[third_party](third_party/)にまとめています。
 
 dcload-serialは別途用意する[KallistiOS/dcload-serial](https://github.com/KallistiOS/dcload-serial)です。ゲームイメージ、BIOS、フラッシュ、起動CDイメージ、映像・音声の取得データはこのリポジトリに含みません。
