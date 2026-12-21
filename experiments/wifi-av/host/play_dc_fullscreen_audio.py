@@ -57,14 +57,20 @@ def encode(image,previous):
     if len(delta)>=19200:return 0,image.tobytes(),300
     return 1,delta,int(changed.sum())
 
-def send(port,image,previous,number):
+def send(port,image,previous,number,lz4_enabled=False,lz4_level=0):
     mode,payload,tiles=encode(image,previous)
+    raw_bytes=len(payload)
+    if lz4_enabled:
+        import lz4.block
+        compressed=lz4.block.compress(payload,store_size=False,
+            mode='high_compression' if lz4_level else 'fast',compression=lz4_level)
+        if len(compressed)<len(payload):mode+=2;payload=compressed
     crc=binascii.crc32(image.tobytes())
     packet=struct.pack('<4sIII',b'RDI4',mode,len(payload),crc)+payload
     begin=time.monotonic();bulk,reply=write_bulk(port,packet,16360,receipt=True)
     done,actual,count,flags,overruns=struct.unpack('<4sIIII',reply)
     assert done==b'DONE' and actual==crc and count==number and flags==overruns==0,(done,actual,count,flags,overruns)
-    return {'frame':count,'mode':mode,'bytes':len(payload),'tiles':tiles,'crc32':f'{crc:08x}',
+    return {'frame':count,'mode':mode,'bytes':len(payload),'raw_bytes':raw_bytes,'tiles':tiles,'crc32':f'{crc:08x}',
             'seconds':time.monotonic()-begin,'bulk':bulk}
 
 def upload_audio(port,data):
@@ -137,6 +143,8 @@ def main():
     parser.add_argument('--video-baud',type=int,default=1562500,choices=[781250,1562500])
     parser.add_argument('--preflight-audio-seconds',type=float,default=0)
     parser.add_argument('--start-frame',type=int,default=0)
+    parser.add_argument('--lz4',action='store_true',help='Compress video packets with LZ4')
+    parser.add_argument('--lz4-level',type=int,default=0,choices=[0,9],help='0=fast, 9=smaller packets')
     args=parser.parse_args()
     assert 0<=args.preflight_audio_seconds<=5
     assert not args.reuse_audio or args.running
@@ -150,7 +158,8 @@ def main():
     report={'date':datetime.now().isoformat(),'source_video':str(args.video_rgb24),
         'source_audio':str(args.audio_pcm8),'sample_fps':10,
         'resolution':[W,H],'display_resolution':[640,480],'display':'4x crop-to-fill',
-        'color':'RGB332','audio_transmitted':True,'audio_format':'PCM8 signed mono 16kHz',
+        'color':'RGB332','lz4':args.lz4,'lz4_level':args.lz4_level,
+        'audio_transmitted':True,'audio_format':'PCM8 signed mono 16kHz',
         'audio_bytes':len(audio),'duration':duration,'uart_baud':args.video_baud,
         'complete':False,'frames':[]}
     out=args.report_dir/('playback-'+datetime.now().strftime('%Y%m%d-%H%M%S')+'.json')
@@ -163,6 +172,10 @@ def main():
             port._baudrate=args.video_baud;report['receiver_reused']=True
         else:
             load(port,args.srec);report['ram_readback']=True
+        if args.lz4:
+            _,capability=write_bulk(port,b'CAP4',16360,receipt=True)
+            magic,version,_,errors,overruns=struct.unpack('<4sIIII',capability)
+            assert (magic,version,errors,overruns)==(b'CAP4',1,0,0),'Receiver lacks LZ4 support'
         if not args.reuse_audio:
             report['audio_upload']=upload_audio(port,audio);save()
         else:report['audio_reused']=True
@@ -197,7 +210,7 @@ def main():
                 idx=latest
             if idx>=len(frames) or idx/10>=duration:break
             image=np.array(frames[idx],copy=True);number+=1
-            r=send(port,image,previous,number);r['source_index']=idx
+            r=send(port,image,previous,number,args.lz4,args.lz4_level);r['source_index']=idx
             report['frames'].append(r);previous=image;idx+=1
             if time.monotonic()-last_audio_poll>=.4:
                 poll=query_audio(port);poll['elapsed']=time.monotonic()-start

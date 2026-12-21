@@ -4,7 +4,7 @@ Raspberry Pi Pico（RP2040）を使い、Dreamcastのシリアル端子からGD-
 
 シェンムー本編3枚とパスポートの実ディスクで取得を確認しました。取得データはGDIとトラックファイルにし、通信CRC、保存後の再読、TOC、ISO構造、音声境界を検証します。実測・失敗と修正・未確認事項は[検証結果](docs/RESULTS.md)に記載しています。
 
-ESP32とPicoを使った[Wi-Fi映像・音声再生の実験](experiments/wifi-av/README.md)も追加しました。Dreamcast上で約104秒の動画を全画面再生した実機確認、配線、ビルドと再生手順を記載しています。
+ESP32とPicoを使った[Wi-Fi映像・音声再生の実験](experiments/wifi-av/README.md)も追加しました。Dreamcast上で約104秒の動画を全画面再生し、LZ4圧縮で平均7.51fpsを確認しました。電源操作なしの受信プログラム入れ替え、配線、ビルドと再生手順も記載しています。
 
 ## 用意するもの
 

@@ -18,7 +18,7 @@ typedef unsigned int u32;
 #define SOUND_REG 0xa0700000u
 extern int check_cable(void);
 extern void init_video(int,int),clrscr(int),draw_string(int,int,const char*,int);
-static u8 a[19200],b[19200],payload[19238],mask[38],audio[AUDIO_CAPACITY];
+static u8 a[19200],b[19200],payload[19238],decoded[19238],mask[38],audio[AUDIO_CAPACITY];
 static u8 *current=a,*stage=b;
 static u16 palette[256];
 static u32 table[256],flags,overruns;
@@ -34,6 +34,25 @@ static u32 receive32(void){u32 v=0;for(int i=0;i<4;i++)v|=(u32)receive()<<(8*i);
 static void send32(u32 v){for(int i=0;i<4;i++)send(v>>(8*i));}
 static void reply(u32 magic,u32 value,u32 count){send32(magic);send32(value);send32(count);send32(flags);send32(overruns);}
 static u32 crc_data(const u8 *p,u32 n){u32 c=~0u;for(u32 i=0;i<n;i++)c=table[(c^p[i])&255]^(c>>8);return ~c;}
+/* LZ4 raw block decoder. Returns 0 on malformed input or output overflow. */
+static u32 lz4_decode(const u8 *src,u32 slen,u8 *dst,u32 cap){
+ u32 si=0,di=0;
+ while(si<slen){
+  u32 token=src[si++],lit=token>>4,more=0;
+  if(lit==15){do{if(si>=slen)return 0;more=src[si++];if(lit>cap-more)return 0;lit+=more;}while(more==255);}
+  if(lit>slen-si || lit>cap-di)return 0;
+  for(u32 i=0;i<lit;i++)dst[di++]=src[si++];
+  if(si==slen)return di;
+  if(slen-si<2)return 0;
+  u32 offset=src[si]|((u32)src[si+1]<<8);si+=2;
+  if(!offset || offset>di)return 0;
+  u32 match=(token&15)+4;
+  if((token&15)==15){do{if(si>=slen)return 0;more=src[si++];if(match>cap-more)return 0;match+=more;}while(more==255);}
+  if(match>cap-di)return 0;
+  for(u32 i=0;i<match;i++){dst[di]=dst[di-offset];di++;}
+ }
+ return 0;
+}
 static void speed(u32 rate){
  while(!(FSR&0x40));SCR=0;FCR=6;SMR=0;BRR=50000000u/(32u*rate)-1;
  for(volatile u32 i=0;i<100000;i++);
@@ -183,23 +202,39 @@ void c_start(void){
    send32(R32(SOUND_RAM));
    continue;
   }
+  if(magic==0x34504143){ /* CAP4: return-to-loader capability */
+   reply(0x34504143,1,frames);
+   continue;
+  }
+  if(magic==0x34544552){ /* RET4: stop audio and return to resident dcload */
+   audio_running=0;
+   if(sound_initialized){R32(SOUND_REG+0)=0x8000;fifo_wait();}
+   reply(0x344f5452,1,frames); /* RTO4 */
+   while(!(FSR&0x40)); /* Drain the final UART byte before loader resets SCIF. */
+   return; /* dcload go.s set PR to its resident entry at 0x8c004000. */
+  }
   if(magic!=0x34494452)continue; /* RDI4 */
   u32 mode=receive32(),n=receive32(),expected=receive32();
   flags=overruns=0;
   if(n>sizeof(payload)){send32(0x4c494146);continue;}
   for(u32 i=0;i<n;i++)payload[i]=receive();
-  int ok=1;
-  if(mode==0 && n==19200){for(u32 i=0;i<19200;i++)stage[i]=payload[i];for(u32 i=0;i<38;i++)mask[i]=255;}
-  else if(mode==1 && valid && n>=38){
+  const u8 *source=payload;u32 source_len=n;int ok=1;
+  if(mode==2 || mode==3){
+   source_len=lz4_decode(payload,n,decoded,sizeof(decoded));
+   if(!source_len)ok=0;
+   source=decoded;mode-=2;
+  }
+  if(ok && mode==0 && source_len==19200){for(u32 i=0;i<19200;i++)stage[i]=source[i];for(u32 i=0;i<38;i++)mask[i]=255;}
+  else if(ok && mode==1 && valid && source_len>=38){
    for(u32 i=0;i<19200;i++)stage[i]=current[i];
-   for(u32 i=0;i<38;i++)mask[i]=payload[i];
+   for(u32 i=0;i<38;i++)mask[i]=source[i];
    u32 off=38;
    for(u32 t=0;t<300;t++)if(mask[t>>3]&(1u<<(t&7))){
-    if(off+64>n){ok=0;break;}
+    if(off+64>source_len){ok=0;break;}
     u32 x=(t%20)*8,y=(t/20)*8;
-    for(u32 dy=0;dy<8;dy++)for(u32 dx=0;dx<8;dx++)stage[(y+dy)*160+x+dx]=payload[off++];
+    for(u32 dy=0;dy<8;dy++)for(u32 dx=0;dx<8;dx++)stage[(y+dy)*160+x+dx]=source[off++];
    }
-   if(off!=n)ok=0;
+   if(off!=source_len)ok=0;
   }else ok=0;
   u32 crc=crc_data(stage,19200);
   if(ok && crc==expected && !flags && !overruns){

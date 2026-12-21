@@ -4,7 +4,7 @@
 
 ## 実機で確認した範囲
 
-2026-12-21に約103.7秒の動画を全編再生・録画しました。元映像の上下黒帯と左右を切って160×120 RGB332にし、Dreamcastの640×480画面へ4倍表示しています。実機では525フレーム（平均5.05fps）を表示し、10fpsの入力から511フレームを時間追従のため省略しました。全表示フレームのCRC32と連番が一致し、DreamcastのUARTエラー・オーバーランとPicoの受信欠落は0でした。音声は16kHz・符号付き8bit・モノラルで、録画の5–15秒、50–60秒、90–100秒の各区間に信号を確認しました。音声補充の確認間隔は最大0.70秒で、32KiBリングの半分を再生する約1.02秒以内です。
+2026-12-21に約103.7秒の動画を全編再生・録画しました。元映像の上下黒帯と左右を切って160×120 RGB332にし、Dreamcastの640×480画面へ4倍表示しています。従来の無圧縮差分では525フレーム（平均5.05fps）でした。LZ4ブロック圧縮版では780フレーム（平均7.51fps、約1.49倍）を表示し、10fpsの入力から256フレームを時間追従のため省略しました。全表示フレームのCRC32と連番が一致し、DreamcastのUARTエラー・オーバーランとPicoの受信欠落は0でした。音声は16kHz・符号付き8bit・モノラルで、LZ4版の録画でも5–15秒、50–60秒、90–100秒の各区間に信号を確認しました。音声補充の確認間隔は最大0.62秒で、32KiBリングの半分を再生する約1.02秒以内です。LZ4高圧縮の30秒試験は269フレーム（平均8.88fps）でした。
 
 これは**事前に用意した動画・音声の再生**です。PCデスクトップのリアルタイム取得、PC音声のライブ送信、コントローラー入力返送はまだ実装していません。動画や録画ファイルはリポジトリに含めません。
 
@@ -71,15 +71,26 @@ ffmpeg -i INPUT.mp4 -vn -ac 1 -ar 16000 -c:a pcm_s8 -f s8 media/audio.s8
 音声は最大110秒分を事前転送できます。使用するESP32のUSBポートとWi-Fi MACを自分の機器から確認し、Dreamcastを起動CDで `idle...` にしてください。ホストはUSB側のCP2102識別と、ESP32自身のMAC、Wi-Fi接続先のMAC応答を確認します。`--capture-dir` はFC Capture互換の `capture-command.txt` / `capture-status.json` がある場合だけ指定します。省略してもDreamcast上では再生します。
 
 ```powershell
-python experiments/wifi-av/host/play_dc_fullscreen_audio.py --esp-port COM5 --esp-mac "aa:bb:cc:dd:ee:ff" --video-rgb24 media/video.rgb24 --audio-pcm8 media/audio.s8
+python experiments/wifi-av/host/play_dc_fullscreen_audio.py --esp-port COM5 --esp-mac "aa:bb:cc:dd:ee:ff" --video-rgb24 media/video.rgb24 --audio-pcm8 media/audio.s8 --lz4 --lz4-level 9
 ```
 
 最初の実行ではRAMプログラムを全バイト読み戻し確認し、音声もCRC32で確認してから再生します。短い試験には `--duration 8` を付けます。同じDreamcastのRAMプログラムで再生し直す場合は、直前のレポートにある `end_dc_frame` を指定します。
 
 ```powershell
-python experiments/wifi-av/host/play_dc_fullscreen_audio.py --esp-port COM5 --esp-mac "aa:bb:cc:dd:ee:ff" --video-rgb24 media/video.rgb24 --audio-pcm8 media/audio.s8 --running --reuse-audio --start-frame 525
+python experiments/wifi-av/host/play_dc_fullscreen_audio.py --esp-port COM5 --esp-mac "aa:bb:cc:dd:ee:ff" --video-rgb24 media/video.rgb24 --audio-pcm8 media/audio.s8 --running --reuse-audio --start-frame 780 --lz4 --lz4-level 9
 ```
 
 レポートは `experiments/wifi-av/out/` に保存します。音声補充はPCから約0.4秒ごとの確認コマンドで行い、映像受信中のG2転送を避けています。受信やCRCの不一致時は自動再送しません。音声だけを確認する場合は `host/probe_dc_audio.py` を使用できます。
 
-上のMACとフレーム番号は例です。自分のESP32のMACと直前のレポートの `end_dc_frame` に置き換えてください。COM番号も環境に合わせます。録画連携を使う場合は `--capture-dir` で状態・命令ファイルのあるフォルダーを指定します。公開用に引数化したホストCLIの実機再試験はまだ行っていません。
+上のMACとフレーム番号は例です。自分のESP32のMACと直前のレポートの `end_dc_frame` に置き換えてください。COM番号も環境に合わせます。録画連携を使う場合は `--capture-dir` で状態・命令ファイルのあるフォルダーを指定します。`--lz4-level 0` は高速圧縮、`9` はより小さいパケットを生成します。映像のCRC32はDreamcastで展開した後の全画面を照合します。
+
+## 電源を切らずに受信版を入れ替える
+
+現行の受信版は `RET4` コマンドで音声を止め、起動CDの常駐 `dcload-serial` へ戻れます。新しいCDは不要です。古い受信版には `RET4` がないため、最初の導入だけ起動CDで `idle...` へ再起動してください。その後は、次の `reload` がローダーへの復帰、SRECの全バイト読み戻し、実行まで行います。
+
+```powershell
+python experiments/wifi-av/host/hot_reload.py install --esp-port COM5 --esp-mac "aa:bb:cc:dd:ee:ff"
+python experiments/wifi-av/host/hot_reload.py reload --esp-port COM5 --esp-mac "aa:bb:cc:dd:ee:ff"
+```
+
+`install` は `idle...` からの初回導入用です。`reload` はこの版が実行中の場合に使います。別のビルドを試すときは `--srec` でファイルを指定します。`return` だけならローダーで停止します。いずれも通信や読み戻しが失敗した場合は自動再送しません。実機では音声再生後を含め、電源操作なしの復帰・再転送を確認しました。
