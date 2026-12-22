@@ -42,8 +42,10 @@ class DcWifiPort:
  def stop(self):return self.rpc(4)
  def status(self):
   raw=self.rpc(6);active,baud,pending,dropped=struct.unpack('<IIII',raw[:16]);result={'uart_active':bool(active),'actual_baud':baud,'pending_bytes':pending,'rx_dropped':dropped}
-  if len(raw)==40:
-   sync,fault,pins,pc,remaining,live=struct.unpack('<IIIIII',raw[16:]);result.update(sync=bool(sync),sync_fault=bool(fault),timeout_pins=pins,timeout_pc=pc,timeout_remaining=remaining,live_pins=live)
+  if len(raw) in (40,48,64,72,88,96,104):
+   sync,fault,pins,pc,remaining,live=struct.unpack('<IIIIII',raw[16:40]);result.update(sync=bool(sync),sync_fault=bool(fault),timeout_pins=pins,timeout_pc=pc,timeout_remaining=remaining,live_pins=live)
+   if len(raw)>=48:
+    sync_bytes,sync_us=struct.unpack('<II',raw[40:48]);result.update(sync_bytes=sync_bytes,sync_us=sync_us,sync_bytes_per_second=sync_bytes*1000000/sync_us if sync_us else None)
   return result
  def write(self,data):
   data=bytes(data);assert len(data)<=2048

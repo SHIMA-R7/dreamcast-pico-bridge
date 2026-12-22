@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-22",
+  "physical_link": [
+    {
+      "blocks": 1024,
+      "payload_bytes": 1048576,
+      "wire_bytes": 1064960,
+      "physical_seconds": 1.027643,
+      "payload_bytes_per_second": 1020370,
+      "crc_failures": 0,
+      "pico_rx_dropped": 0
+    },
+    {
+      "blocks": 1024,
+      "payload_bytes": 1048576,
+      "wire_bytes": 1064960,
+      "physical_seconds": 1.027672,
+      "payload_bytes_per_second": 1020341,
+      "crc_failures": 0,
+      "pico_rx_dropped": 0
+    }
+  ],
+  "video_only": {
+    "source_frames_per_second": 10,
+    "source_resolution": [160, 120],
+    "display_resolution": [640, 480],
+    "seconds": 8.2648382,
+    "displayed_frames": 50,
+    "skipped_source_frames": 30,
+    "displayed_frames_per_second": 6.0497252,
+    "all_displayed_frame_crc32_matched": true,
+    "pico_rx_dropped": 0,
+    "pico_sync_fault": false,
+    "physical_wire_bytes": 139264,
+    "physical_microseconds": 134684,
+    "mean_end_to_end_frame_seconds": 0.160332556
+  },
+  "audio_video": {
+    "displayed_frames_before_stall": [23, 25],
+    "stall": "Dreamcast stopped presenting the next ready signal; cause not established",
+    "continuous_audio_video_verified": false
+  }
+}
