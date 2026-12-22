@@ -6,6 +6,8 @@ Raspberry Pi Pico（RP2040）を使い、Dreamcastのシリアル端子からGD-
 
 ESP32とPicoを使った[Wi-Fi映像・音声再生の実験](experiments/wifi-av/README.md)も追加しました。Dreamcast上で約104秒の動画を全画面再生し、LZ4圧縮で平均7.51fpsを確認しました。電源操作なしの受信プログラム入れ替え、配線、ビルドと再生手順も記載しています。
 
+[背面端子の2ビット転送実験](experiments/two-bit-link/README.md)ではPico→Dreamcastの物理区間で約1.02MB/秒を2回のCRC照合で確認しました。6thPVの冒頭8秒は映像のみ平均6.05fpsで表示できました。音声を重ねた試験は途中で停止しており、継続再生は未確認です。
+
 ## 用意するもの
 
 - Dreamcastと、自分で用意したdcload-serial起動CD（実機試験は1.0.6）。MIL-CD起動可能な本体が必要です。
@@ -79,6 +81,6 @@ python -m unittest discover -s tests -v
 
 ## ライセンスと出典
 
-本プロジェクトの追加コードは、[Wi-Fi映像・音声実験のDreamcast側](experiments/wifi-av/third_party/README.md)を除きMITライセンスです。この部分はdcload-serial由来のGPLv2コードと組み合わせています。PicoのUART/USB部分は[Noltari/pico-uart-bridge](https://github.com/Noltari/pico-uart-bridge)に基づき、元の著作権表示を保持しています。配布UF2が利用するPico SDK等の通知は[third_party](third_party/)にまとめています。
+本プロジェクトの追加コードは、[Wi-Fi映像・音声実験のDreamcast側](experiments/wifi-av/third_party/README.md)と[2ビット転送実験のDreamcast側](experiments/two-bit-link/README.md)を除きMITライセンスです。これらの部分はdcload-serial由来のGPLv2コードと組み合わせています。PicoのUART/USB部分は[Noltari/pico-uart-bridge](https://github.com/Noltari/pico-uart-bridge)に基づき、元の著作権表示を保持しています。配布UF2が利用するPico SDK等の通知は[third_party](third_party/)にまとめています。
 
 dcload-serialは別途用意する[KallistiOS/dcload-serial](https://github.com/KallistiOS/dcload-serial)です。ゲームイメージ、BIOS、フラッシュ、起動CDイメージ、映像・音声の取得データはこのリポジトリに含みません。

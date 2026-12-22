@@ -1,0 +1,43 @@
+.program link_rx
+wait 0 gpio 13
+.wrap_target
+wait 1 gpio 10
+wait 0 gpio 10
+in pins, 1
+.wrap
+.program link_tx
+wait 0 gpio 13
+.wrap_target
+out pins, 1
+wait 1 gpio 10
+wait 0 gpio 10
+.wrap
+
+; Dreamcast clocks two data bits at once on RTS.
+; The OUT mapping spans GP16..19; only GP16 and GP19 are outputs.
+.program dc_sync_tx
+.wrap_target
+pull block
+mov y, osr
+out null, 32
+pull block
+wait 1 gpio 18
+set pins, 9
+wait 0 gpio 18
+set pins, 0
+wait 1 gpio 18
+wait 0 gpio 18
+out x, 4
+mov pins, x
+symbol:
+wait 1 gpio 18
+wait 0 gpio 18
+jmp y-- next_symbol
+jmp finish
+next_symbol:
+out pins, 4
+jmp symbol
+finish:
+set pins, 0
+irq 0
+.wrap
